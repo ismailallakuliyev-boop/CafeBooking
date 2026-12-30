@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#234b3c">
+  <title>CafeBooking · Table reservations</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell nav">
+      <a class="brand" href="#home" aria-label="CafeBooking home"><img src="/mark.svg" alt="" width="42" height="42"><span>CafeBooking</span></a>
+      <nav aria-label="Main navigation"><a href="#reserve">Reserve a table</a><a href="#bookings">Bookings <span id="nav-count" class="count">0</span></a></nav>
+    </div>
+  </header>
+  <main class="shell" id="home">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="eyebrow light"><span class="dot"></span> THE NEIGHBORHOOD CAFÉ</div>
+        <h1 id="hero-title">A table for every<br>good moment.</h1>
+        <p>Find an open table and make a reservation in a few simple steps.</p>
+      </div>
+      <img class="hero-art" src="/cafe.svg" alt="Illustration of a welcoming neighborhood café" width="510" height="260">
+    </section>
+    <section class="workspace" id="reserve" aria-label="Make a reservation">
+      <div class="card form-card">
+        <div class="section-kicker">01 / RESERVATION</div>
+        <h2>Reserve a table</h2>
+        <p class="muted">Choose your party size and a date to get started.</p>
+        <form id="booking-form">
+          <label for="name">Your name</label>
+          <input id="name" name="name" placeholder="e.g. Alex Morgan" minlength="2" maxlength="80" autocomplete="name" required>
+          <div class="field-row">
+            <div><label for="date">Date</label><input id="date" name="date" type="date" required></div>
+            <div><label for="guests">Guests</label><select id="guests" name="guests"></select></div>
+          </div>
+          <div class="selection"><span>Selected time</span><strong id="selected-time">Choose a slot</strong></div>
+          <button class="primary" id="submit" type="submit" disabled>Confirm reservation <span aria-hidden="true">→</span></button>
+          <p id="message" class="message" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <div class="card slots-card">
+        <div class="section-kicker">02 / AVAILABILITY</div>
+        <h2>Available times</h2>
+        <p class="muted" id="slot-caption">Select a date to see open slots.</p>
+        <div class="slots" id="slots" aria-label="Time slots"></div>
+        <div class="note"><span class="note-icon" aria-hidden="true">◷</span><span>Each reservation lasts 90 minutes.</span></div>
+      </div>
+    </section>
+    <section class="card bookings-card" id="bookings" aria-labelledby="bookings-title">
+      <div class="bookings-heading"><div><div class="section-kicker">03 / BOOKING LIST</div><h2 id="bookings-title">Upcoming reservations</h2></div><button id="refresh" class="secondary" type="button">Refresh</button></div>
+      <div id="booking-list" class="booking-list" aria-live="polite"></div>
+    </section>
+  </main>
+  <footer class="shell">CafeBooking <span>·</span> Table reservations</footer>
+  <dialog id="cancel-dialog"><form method="dialog"><h2>Cancel reservation?</h2><p class="muted" id="cancel-detail"></p><div class="dialog-actions"><button class="secondary" value="keep">Keep booking</button><button class="danger" value="cancel">Cancel booking</button></div></form></dialog>
+</body>
+</html>
