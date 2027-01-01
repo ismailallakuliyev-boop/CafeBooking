@@ -22,6 +22,10 @@ export function createApp(store) {
       res.end(JSON.stringify(data));
     }
     try {
+      if (req.method === 'GET' && url.pathname === '/api/menu') {
+        res.setHeader('Cache-Control', 'no-store');
+        return json(200, store.menu());
+      }
       if (req.method === 'GET' && url.pathname === '/api/availability') {
         return json(200, store.availability(url.searchParams.get('date'), url.searchParams.get('guests')));
       }

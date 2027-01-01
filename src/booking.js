@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import { createMenuReader } from './menu.js';
 
 export const TABLES = [2, 2, 4, 4, 6, 8].map((capacity, index) => ({ id: index + 1, capacity }));
 export const SLOTS = Array.from({ length: 10 }, (_, index) => `${String(index + 9).padStart(2, '0')}:00`);
@@ -39,6 +40,7 @@ export function createBookingStore(path = ':memory:', clock = () => new Date()) 
     date TEXT NOT NULL, time TEXT NOT NULL, table_id INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'confirmed', created_at TEXT NOT NULL
   )`);
+  const menu = createMenuReader(db);
   const daily = db.prepare("SELECT * FROM bookings WHERE date = ? AND status = 'confirmed'");
   const insert = db.prepare('INSERT INTO bookings (id, name, guests, date, time, table_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const get = db.prepare('SELECT * FROM bookings WHERE id = ?');
@@ -78,5 +80,5 @@ export function createBookingStore(path = ':memory:', clock = () => new Date()) 
     db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(id);
     return get.get(id);
   }
-  return { availability, create, list, cancel, close: () => db.close() };
+  return { availability, create, list, cancel, menu, close: () => db.close() };
 }

@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="shell nav">
       <a class="brand" href="#home" aria-label="CafeBooking home"><img src="/mark.svg" alt="" width="42" height="42"><span>CafeBooking</span></a>
-      <nav aria-label="Main navigation"><a href="#reserve">Reserve a table</a><a href="#bookings">Bookings <span id="nav-count" class="count">0</span></a></nav>
+      <nav aria-label="Main navigation"><a href="#reserve">Reserve a table</a><a href="#menu">Menu</a><a href="#bookings">Bookings <span id="nav-count" class="count">0</span></a></nav>
     </div>
   </header>
   <main class="shell" id="home">
@@ -50,8 +50,12 @@
         <div class="note"><span class="note-icon" aria-hidden="true">◷</span><span>Each reservation lasts 90 minutes.</span></div>
       </div>
     </section>
+    <section class="card bookings-card" id="menu" aria-labelledby="menu-title">
+      <div class="bookings-heading"><div><div class="section-kicker">03 / CAFÉ MENU</div><h2 id="menu-title">Our menu</h2></div><button id="refresh-menu" class="secondary" type="button">Refresh menu</button></div>
+      <div id="menu-list" class="menu-list" aria-live="polite"></div>
+    </section>
     <section class="card bookings-card" id="bookings" aria-labelledby="bookings-title">
-      <div class="bookings-heading"><div><div class="section-kicker">03 / BOOKING LIST</div><h2 id="bookings-title">Upcoming reservations</h2></div><button id="refresh" class="secondary" type="button">Refresh</button></div>
+      <div class="bookings-heading"><div><div class="section-kicker">04 / BOOKING LIST</div><h2 id="bookings-title">Upcoming reservations</h2></div><button id="refresh" class="secondary" type="button">Refresh</button></div>
       <div id="booking-list" class="booking-list" aria-live="polite"></div>
     </section>
   </main>

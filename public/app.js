@@ -22,6 +22,28 @@ async function request(url, options) {
   if (!response.ok) throw new Error(data.error || 'Request failed.');
   return data;
 }
+const priceFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+async function loadMenu() {
+  const list = $('menu-list');
+  try {
+    const dishes = await request('/api/menu', { cache: 'no-store' });
+    list.replaceChildren();
+    if (!dishes.length) { list.textContent = 'No dishes are available yet.'; return; }
+    for (const dish of dishes) {
+      const card = document.createElement('article');
+      card.className = 'menu-item';
+      const category = document.createElement('span');
+      category.className = 'menu-category';
+      category.textContent = dish.category;
+      const name = document.createElement('h3');
+      name.textContent = dish.name;
+      const price = document.createElement('strong');
+      price.textContent = priceFormat.format(dish.price);
+      card.append(category, name, price);
+      list.append(card);
+    }
+  } catch (error) { list.textContent = `Could not load menu. ${error.message}`; }
+}
 function selectTime(time) {
   selected = time;
   $('selected-time').textContent = time || 'Choose a slot';
@@ -128,5 +150,7 @@ $('cancel-dialog').addEventListener('close', async () => {
   } catch (error) { message(error.message, true); }
 });
 $('refresh').addEventListener('click', () => { loadBookings(); loadAvailability(); });
+$('refresh-menu').addEventListener('click', loadMenu);
+loadMenu();
 loadAvailability();
 loadBookings();

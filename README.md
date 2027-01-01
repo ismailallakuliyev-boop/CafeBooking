@@ -25,12 +25,20 @@ npm test
 - Six tables with capacities of 2, 2, 4, 4, 6 and 8 guests.
 - Availability uses the server's local time and accounts for 90-minute overlaps.
 - Responsive layout and keyboard-accessible form controls.
+- A café menu with six sample dishes, loaded from the same SQLite database. Prices are displayed in USD.
+
+## Menu prices
+
+The `menu` table in `data/bookings.sqlite` contains `name`, `price` and `category` for each dish. The app creates and seeds it when the table first appears. Edit a price in SQLite and refresh the page or select **Refresh menu** to see the current value.
+
+For example, `UPDATE menu SET price = 2.75 WHERE name = 'Espresso';` changes the espresso price to $2.75.
 
 ## API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/availability?date=YYYY-MM-DD&guests=2` | List time slots and availability |
+| GET | `/api/menu` | List dishes and current prices |
 | GET | `/api/bookings` | List confirmed reservations from today onward |
 | POST | `/api/bookings` | Create a reservation using `name`, `date`, `time`, `guests` |
 | DELETE | `/api/bookings/:id` | Cancel a reservation |
