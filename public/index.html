@@ -69,5 +69,20 @@
   </main>
   <footer class="shell">CafeBooking <span>·</span> Table reservations</footer>
   <dialog id="cancel-dialog"><form method="dialog"><h2>Cancel reservation?</h2><p class="muted" id="cancel-detail"></p><div class="dialog-actions"><button class="secondary" value="keep">Keep booking</button><button class="danger" value="cancel">Cancel booking</button></div></form></dialog>
+  <dialog id="details-dialog" aria-labelledby="details-title">
+    <div class="details-header"><h2 id="details-title">Reservation details</h2><button id="close-details" class="secondary" type="button">Close</button></div>
+    <div id="details-content"></div>
+    <div id="details-actions" class="dialog-actions"><button id="edit-booking" class="primary" type="button">Edit reservation</button></div>
+    <form id="edit-form" hidden>
+      <label for="edit-name">Name</label><input id="edit-name" minlength="2" maxlength="80" required>
+      <div class="field-row"><div><label for="edit-date">Date</label><input id="edit-date" type="date" required></div><div><label for="edit-guests">Guests</label><select id="edit-guests"></select></div></div>
+      <label for="edit-time" class="edit-label">Time</label><select id="edit-time" required></select>
+      <fieldset class="preorder"><legend>Food order</legend><div id="edit-items"></div>
+        <label for="edit-notes">Special requests</label><textarea id="edit-notes" maxlength="300" rows="2"></textarea>
+      </fieldset>
+      <p class="message" id="edit-message" role="status" aria-live="polite"></p>
+      <div class="dialog-actions"><button id="back-details" class="secondary" type="button">Back</button><button class="primary" type="submit">Save changes</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

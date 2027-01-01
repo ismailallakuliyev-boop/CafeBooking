@@ -54,6 +54,14 @@ export function createBookingStore(path = ':memory:', clock = () => new Date()) 
   const get = db.prepare('SELECT * FROM bookings WHERE id = ?');
   const insertItem = db.prepare('INSERT INTO booking_order_items (booking_id, menu_id, name, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?)');
   const getItems = db.prepare('SELECT menu_id, name, unit_price_cents, quantity FROM booking_order_items WHERE booking_id = ? ORDER BY menu_id');
+  const removeItems = db.prepare('DELETE FROM booking_order_items WHERE booking_id = ?');
+  const updateRow = db.prepare('UPDATE bookings SET name = ?, guests = ?, date = ?, time = ?, table_id = ?, order_notes = ? WHERE id = ?');
+  function confirmed(id) {
+    const row = get.get(id);
+    if (!row || row.status !== 'confirmed') throw new BookingError('Booking not found.', 404);
+    return row;
+  }
+  function details(id) { return withOrder(confirmed(id)); }
   function withOrder(booking) {
     const items = getItems.all(booking.id);
     return { ...booking, items, order_total: items.reduce((sum, item) => sum + item.unit_price_cents * item.quantity, 0) / 100 };
@@ -82,11 +90,12 @@ export function createBookingStore(path = ':memory:', clock = () => new Date()) 
       return row.table_id === table.id && start < other + DURATION && other < start + DURATION;
     }));
   }
-  function availability(date, count) {
+  function availability(date, count, excludeId) {
     const now = clock();
     validateDate(date, now);
     const guests = validateGuests(count);
-    const rows = daily.all(date);
+    if (excludeId) confirmed(excludeId);
+    const rows = daily.all(date).filter(row => row.id !== excludeId);
     return SLOTS.map(time => ({ time, available: !isPast(date, time, now) && !!freeTable(rows, time, guests) }));
   }
   function create(input = {}) {
@@ -116,11 +125,44 @@ export function createBookingStore(path = ':memory:', clock = () => new Date()) 
   function list() {
     return db.prepare("SELECT * FROM bookings WHERE status = 'confirmed' AND date >= ? ORDER BY date, time, name").all(localDate(clock())).map(withOrder);
   }
+  function update(id, input) {
+    const existing = confirmed(id);
+    const now = clock();
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (name.length < 2 || name.length > 80) throw new BookingError('Enter a name between 2 and 80 characters.');
+    validateDate(input.date, now);
+    const guests = validateGuests(input.guests);
+    if (!SLOTS.includes(input.time) || isPast(input.date, input.time, now)) throw new BookingError('Choose a future time slot.');
+    const rows = daily.all(input.date).filter(row => row.id !== id);
+    const previousTable = TABLES.find(table => table.id === existing.table_id && table.capacity >= guests);
+    const canKeepTable = previousTable && !rows.some(row => row.table_id === previousTable.id &&
+      minutes(input.time) < minutes(row.time) + DURATION && minutes(row.time) < minutes(input.time) + DURATION);
+    const table = canKeepTable ? previousTable : freeTable(rows, input.time, guests);
+    if (!table) throw new BookingError('That time is no longer available. Choose another slot.', 409);
+    const oldItems = new Map(getItems.all(id).map(item => [item.menu_id, item]));
+    const items = input.items === undefined ? [...oldItems.values()] : prepareOrder(input.items).map(item => {
+      const old = oldItems.get(item.menu_id);
+      return old ? { ...item, name: old.name, unit_price_cents: old.unit_price_cents } : item;
+    });
+    const notes = input.order_notes === undefined ? existing.order_notes : typeof input.order_notes === 'string' ? input.order_notes.trim() : '';
+    if (notes.length > 300) throw new BookingError('Keep order notes under 300 characters.');
+    db.exec('BEGIN');
+    try {
+      updateRow.run(name, guests, input.date, input.time, table.id, notes, id);
+      removeItems.run(id);
+      for (const item of items) insertItem.run(id, item.menu_id, item.name, item.unit_price_cents, item.quantity);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return details(id);
+  }
   function cancel(id) {
     const row = get.get(id);
     if (!row || row.status !== 'confirmed') throw new BookingError('Booking not found.', 404);
     db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(id);
     return get.get(id);
   }
-  return { availability, create, list, cancel, menu, close: () => db.close() };
+  return { availability, create, list, details, update, cancel, menu, close: () => db.close() };
 }

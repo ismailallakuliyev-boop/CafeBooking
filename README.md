@@ -27,6 +27,7 @@ npm test
 - Responsive layout and keyboard-accessible form controls.
 - A café menu with six sample dishes, loaded from the same SQLite database. Prices are displayed in USD.
 - Optional food preorders with quantities, special requests and a total. The restaurant view shows each order alongside its reservation. Prices are saved at the time of booking.
+- View details and edit an upcoming reservation, including its time, guest count and food order. Existing ordered items retain their original unit prices.
 
 ## Menu prices
 
@@ -41,7 +42,9 @@ For example, `UPDATE menu SET price = 2.75 WHERE name = 'Espresso';` changes the
 | GET | `/api/availability?date=YYYY-MM-DD&guests=2` | List time slots and availability |
 | GET | `/api/menu` | List dishes and current prices |
 | GET | `/api/bookings` | List confirmed reservations from today onward |
+| GET | `/api/bookings/:id` | View one reservation and its food order |
 | POST | `/api/bookings` | Create a reservation using `name`, `date`, `time`, `guests` |
+| PATCH | `/api/bookings/:id` | Update a reservation and its food order |
 | DELETE | `/api/bookings/:id` | Cancel a reservation |
 
 This is a local demonstration app. The booking list and cancellation endpoints are shared with anyone using the app. A real café deployment would need staff access controls, guest-specific management, and an operational deployment plan.

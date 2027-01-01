@@ -27,10 +27,12 @@ export function createApp(store) {
         return json(200, store.menu());
       }
       if (req.method === 'GET' && url.pathname === '/api/availability') {
-        return json(200, store.availability(url.searchParams.get('date'), url.searchParams.get('guests')));
+        return json(200, store.availability(url.searchParams.get('date'), url.searchParams.get('guests'), url.searchParams.get('exclude')));
       }
       if (req.method === 'GET' && url.pathname === '/api/bookings') return json(200, store.list());
-      if (req.method === 'POST' && url.pathname === '/api/bookings') {
+      const match = url.pathname.match(/^\/api\/bookings\/([a-f0-9-]+)$/);
+      if (req.method === 'GET' && match) return json(200, store.details(match[1]));
+      if ((req.method === 'POST' && url.pathname === '/api/bookings') || (req.method === 'PATCH' && match)) {
         let body = '';
         for await (const chunk of req) {
           body += chunk;
@@ -39,9 +41,8 @@ export function createApp(store) {
         let input;
         try { input = JSON.parse(body); } catch { throw new BookingError('Invalid request.'); }
         if (!input || typeof input !== 'object' || Array.isArray(input)) throw new BookingError('Invalid request.');
-        return json(201, store.create(input));
+        return req.method === 'PATCH' ? json(200, store.update(match[1], input)) : json(201, store.create(input));
       }
-      const match = url.pathname.match(/^\/api\/bookings\/([a-f0-9-]+)$/);
       if (req.method === 'DELETE' && match) return json(200, store.cancel(match[1]));
       if (req.method === 'GET' && assets.has(url.pathname)) {
         const [file, type] = assets.get(url.pathname);

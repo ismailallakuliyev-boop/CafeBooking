@@ -7,6 +7,9 @@ let availabilityRequest = 0;
 let cancelling = null;
 let menuDishes = [];
 const quantities = new Map();
+let activeBooking = null;
+let editAvailabilityRequest = 0;
+const editQuantities = new Map();
 
 function localDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -149,6 +152,13 @@ async function loadBookings() {
         notes.textContent = `Requests: ${booking.order_notes}`;
         detail.append(notes);
       }
+      const actions = document.createElement('div');
+      actions.className = 'booking-actions';
+      const view = document.createElement('button');
+      view.className = 'secondary';
+      view.type = 'button';
+      view.textContent = 'View details';
+      view.addEventListener('click', () => openDetails(booking.id));
       const button = document.createElement('button');
       button.className = 'secondary';
       button.type = 'button';
@@ -158,13 +168,134 @@ async function loadBookings() {
         $('cancel-detail').textContent = `${booking.name} · ${displayDate(booking.date)} at ${booking.time}`;
         $('cancel-dialog').showModal();
       });
-      row.append(detail, button);
+      actions.append(view, button);
+      row.append(detail, actions);
       list.append(row);
     }
   } catch (error) {
     list.textContent = `Could not load reservations. ${error.message}`;
   }
 }
+function showDetails(booking) {
+  activeBooking = booking;
+  $('details-content').hidden = false;
+  $('details-actions').hidden = false;
+  $('edit-form').hidden = true;
+  $('edit-message').textContent = '';
+  const content = $('details-content');
+  content.replaceChildren();
+  const facts = document.createElement('dl');
+  for (const [label, value] of [
+    ['Name', booking.name], ['Date', displayDate(booking.date)], ['Time', booking.time],
+    ['Guests', booking.guests], ['Table', booking.table_id], ['Food total', priceFormat.format(booking.order_total)]
+  ]) {
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    term.textContent = label;
+    description.textContent = value;
+    facts.append(term, description);
+  }
+  content.append(facts);
+  const heading = document.createElement('h3');
+  heading.textContent = 'Food order';
+  content.append(heading);
+  if (!booking.items.length) {
+    const empty = document.createElement('p');
+    empty.textContent = 'No food ordered in advance.';
+    content.append(empty);
+  } else {
+    const list = document.createElement('ul');
+    for (const item of booking.items) {
+      const line = document.createElement('li');
+      line.textContent = `${item.quantity} × ${item.name} · ${priceFormat.format(item.unit_price_cents * item.quantity / 100)}`;
+      list.append(line);
+    }
+    content.append(list);
+  }
+  const notes = document.createElement('p');
+  notes.textContent = `Special requests: ${booking.order_notes || 'None'}`;
+  content.append(notes);
+}
+async function openDetails(id) {
+  try {
+    const booking = await request(`/api/bookings/${id}`, { cache: 'no-store' });
+    showDetails(booking);
+    $('details-dialog').showModal();
+  } catch (error) { message(error.message, true); }
+}
+async function loadEditTimes(preferred = '') {
+  const requestId = ++editAvailabilityRequest;
+  const select = $('edit-time');
+  select.replaceChildren(new Option('Choose a time', ''));
+  if (!$('edit-date').value || !activeBooking) return;
+  try {
+    const params = new URLSearchParams({ date: $('edit-date').value, guests: $('edit-guests').value, exclude: activeBooking.id });
+    const slots = await request(`/api/availability?${params}`);
+    if (requestId !== editAvailabilityRequest) return;
+    for (const slot of slots.filter(slot => slot.available)) select.add(new Option(slot.time, slot.time));
+    if ([...select.options].some(option => option.value === preferred)) select.value = preferred;
+    if (select.options.length === 1) $('edit-message').textContent = 'No times available for this date and party size.';
+    else $('edit-message').textContent = '';
+  } catch (error) { if (requestId === editAvailabilityRequest) $('edit-message').textContent = error.message; }
+}
+function beginEdit() {
+  if (!activeBooking) return;
+  const booking = activeBooking;
+  $('details-content').hidden = true;
+  $('details-actions').hidden = true;
+  $('edit-form').hidden = false;
+  $('edit-name').value = booking.name;
+  $('edit-date').min = localDate(new Date());
+  $('edit-date').value = booking.date;
+  $('edit-guests').replaceChildren();
+  for (let n = 1; n <= 8; n++) $('edit-guests').add(new Option(String(n), String(n)));
+  $('edit-guests').value = String(booking.guests);
+  $('edit-notes').value = booking.order_notes || '';
+  editQuantities.clear();
+  for (const item of booking.items) editQuantities.set(item.menu_id, item.quantity);
+  const list = $('edit-items');
+  list.replaceChildren();
+  for (const dish of menuDishes) {
+    const row = document.createElement('div');
+    row.className = 'preorder-row';
+    const label = document.createElement('label');
+    label.htmlFor = `edit-quantity-${dish.id}`;
+    label.textContent = dish.name;
+    const count = document.createElement('input');
+    count.type = 'number';
+    count.id = label.htmlFor;
+    count.min = '0';
+    count.max = '20';
+    count.step = '1';
+    count.value = String(editQuantities.get(dish.id) || 0);
+    count.addEventListener('input', () => editQuantities.set(dish.id, Number(count.value)));
+    row.append(label, count);
+    list.append(row);
+  }
+  loadEditTimes(booking.time);
+}
+$('close-details').addEventListener('click', () => $('details-dialog').close());
+$('edit-booking').addEventListener('click', beginEdit);
+$('back-details').addEventListener('click', () => showDetails(activeBooking));
+$('edit-date').addEventListener('change', () => loadEditTimes());
+$('edit-guests').addEventListener('change', () => loadEditTimes());
+$('edit-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!activeBooking) return;
+  try {
+    const booking = await request(`/api/bookings/${activeBooking.id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: $('edit-name').value, date: $('edit-date').value, guests: $('edit-guests').value, time: $('edit-time').value,
+        items: [...editQuantities].filter(([, quantity]) => quantity > 0).map(([menu_id, quantity]) => ({ menu_id, quantity })),
+        order_notes: $('edit-notes').value
+      })
+    });
+    showDetails(booking);
+    await Promise.all([loadBookings(), loadAvailability()]);
+    message('Reservation updated.');
+  } catch (error) { $('edit-message').textContent = error.message; }
+});
 for (let n = 1; n <= 8; n++) guests.add(new Option(`${n} ${n === 1 ? 'guest' : 'guests'}`, String(n)));
 guests.value = '2';
 const today = new Date();
