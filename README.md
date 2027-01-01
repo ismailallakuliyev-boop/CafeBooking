@@ -26,6 +26,7 @@ npm test
 - Availability uses the server's local time and accounts for 90-minute overlaps.
 - Responsive layout and keyboard-accessible form controls.
 - A café menu with six sample dishes, loaded from the same SQLite database. Prices are displayed in USD.
+- Optional food preorders with quantities, special requests and a total. The restaurant view shows each order alongside its reservation. Prices are saved at the time of booking.
 
 ## Menu prices
 

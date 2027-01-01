@@ -5,6 +5,8 @@ const guests = $('guests');
 let selected = '';
 let availabilityRequest = 0;
 let cancelling = null;
+let menuDishes = [];
+const quantities = new Map();
 
 function localDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -23,10 +25,45 @@ async function request(url, options) {
   return data;
 }
 const priceFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+function updateOrderTotal() {
+  const cents = menuDishes.reduce((sum, dish) => sum + Math.round(dish.price * 100) * (quantities.get(dish.id) || 0), 0);
+  $('order-total').textContent = priceFormat.format(cents / 100);
+}
+function renderPreorder() {
+  const list = $('preorder-items');
+  list.replaceChildren();
+  if (!menuDishes.length) list.textContent = 'No dishes are available to order.';
+  for (const dish of menuDishes) {
+    const row = document.createElement('div');
+    row.className = 'preorder-row';
+    const label = document.createElement('label');
+    label.htmlFor = `quantity-${dish.id}`;
+    label.textContent = `${dish.name} · ${priceFormat.format(dish.price)}`;
+    const quantity = document.createElement('input');
+    quantity.id = label.htmlFor;
+    quantity.type = 'number';
+    quantity.min = '0';
+    quantity.max = '20';
+    quantity.step = '1';
+    quantity.value = String(quantities.get(dish.id) || 0);
+    quantity.addEventListener('change', () => {
+      const count = Math.max(0, Math.min(20, Math.trunc(Number(quantity.value) || 0)));
+      quantity.value = String(count);
+      quantities.set(dish.id, count);
+      updateOrderTotal();
+    });
+    row.append(label, quantity);
+    list.append(row);
+  }
+  updateOrderTotal();
+}
 async function loadMenu() {
   const list = $('menu-list');
   try {
     const dishes = await request('/api/menu', { cache: 'no-store' });
+    menuDishes = dishes;
+    for (const id of quantities.keys()) if (!dishes.some(dish => dish.id === id)) quantities.delete(id);
+    renderPreorder();
     list.replaceChildren();
     if (!dishes.length) { list.textContent = 'No dishes are available yet.'; return; }
     for (const dish of dishes) {
@@ -42,7 +79,10 @@ async function loadMenu() {
       card.append(category, name, price);
       list.append(card);
     }
-  } catch (error) { list.textContent = `Could not load menu. ${error.message}`; }
+  } catch (error) {
+    list.textContent = `Could not load menu. ${error.message}`;
+    $('preorder-items').textContent = 'Menu unavailable. Refresh the menu to try again.';
+  }
 }
 function selectTime(time) {
   selected = time;
@@ -98,6 +138,17 @@ async function loadBookings() {
       const meta = document.createElement('small');
       meta.textContent = `${displayDate(booking.date)} at ${booking.time} · ${booking.guests} ${booking.guests === 1 ? 'guest' : 'guests'} · Table ${booking.table_id}`;
       detail.append(name, meta);
+      if (booking.items?.length) {
+        const order = document.createElement('p');
+        order.className = 'booking-order';
+        order.textContent = `Food: ${booking.items.map(item => `${item.quantity} × ${item.name}`).join(', ')} · ${priceFormat.format(booking.order_total)}`;
+        detail.append(order);
+      }
+      if (booking.order_notes) {
+        const notes = document.createElement('small');
+        notes.textContent = `Requests: ${booking.order_notes}`;
+        detail.append(notes);
+      }
       const button = document.createElement('button');
       button.className = 'secondary';
       button.type = 'button';
@@ -129,10 +180,17 @@ form.addEventListener('submit', async event => {
   try {
     const booking = await request('/api/bookings', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: $('name').value, date: date.value, guests: guests.value, time: selected })
+      body: JSON.stringify({
+        name: $('name').value, date: date.value, guests: guests.value, time: selected,
+        items: [...quantities].filter(([, quantity]) => quantity > 0).map(([menu_id, quantity]) => ({ menu_id, quantity })),
+        order_notes: $('order-notes').value
+      })
     });
     message(`Reservation confirmed for ${booking.name} at ${booking.time}.`);
     $('name').value = '';
+    $('order-notes').value = '';
+    quantities.clear();
+    renderPreorder();
     await Promise.all([loadAvailability(), loadBookings()]);
   } catch (error) {
     await loadAvailability();

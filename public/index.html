@@ -37,6 +37,14 @@
             <div><label for="date">Date</label><input id="date" name="date" type="date" required></div>
             <div><label for="guests">Guests</label><select id="guests" name="guests"></select></div>
           </div>
+          <fieldset class="preorder">
+            <legend>Order food in advance <span class="muted">(optional)</span></legend>
+            <p class="muted">Choose quantities for your table. The café will see your order with your reservation.</p>
+            <div id="preorder-items" aria-live="polite">Loading menu…</div>
+            <label for="order-notes">Special requests</label>
+            <textarea id="order-notes" maxlength="300" rows="2" placeholder="e.g. no onions on toast"></textarea>
+            <div class="order-total"><span>Food total</span><strong id="order-total">$0.00</strong></div>
+          </fieldset>
           <div class="selection"><span>Selected time</span><strong id="selected-time">Choose a slot</strong></div>
           <button class="primary" id="submit" type="submit" disabled>Confirm reservation <span aria-hidden="true">→</span></button>
           <p id="message" class="message" role="status" aria-live="polite"></p>
@@ -55,7 +63,7 @@
       <div id="menu-list" class="menu-list" aria-live="polite"></div>
     </section>
     <section class="card bookings-card" id="bookings" aria-labelledby="bookings-title">
-      <div class="bookings-heading"><div><div class="section-kicker">04 / BOOKING LIST</div><h2 id="bookings-title">Upcoming reservations</h2></div><button id="refresh" class="secondary" type="button">Refresh</button></div>
+      <div class="bookings-heading"><div><div class="section-kicker">04 / RESTAURANT VIEW</div><h2 id="bookings-title">Upcoming reservations</h2></div><button id="refresh" class="secondary" type="button">Refresh</button></div>
       <div id="booking-list" class="booking-list" aria-live="polite"></div>
     </section>
   </main>

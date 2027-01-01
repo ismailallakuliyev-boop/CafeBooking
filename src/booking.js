@@ -40,10 +40,41 @@ export function createBookingStore(path = ':memory:', clock = () => new Date()) 
     date TEXT NOT NULL, time TEXT NOT NULL, table_id INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'confirmed', created_at TEXT NOT NULL
   )`);
+  if (!db.prepare('PRAGMA table_info(bookings)').all().some(column => column.name === 'order_notes')) {
+    db.exec("ALTER TABLE bookings ADD COLUMN order_notes TEXT NOT NULL DEFAULT ''");
+  }
+  db.exec(`CREATE TABLE IF NOT EXISTS booking_order_items (
+    booking_id TEXT NOT NULL, menu_id INTEGER NOT NULL, name TEXT NOT NULL,
+    unit_price_cents INTEGER NOT NULL, quantity INTEGER NOT NULL,
+    PRIMARY KEY (booking_id, menu_id)
+  )`);
   const menu = createMenuReader(db);
   const daily = db.prepare("SELECT * FROM bookings WHERE date = ? AND status = 'confirmed'");
-  const insert = db.prepare('INSERT INTO bookings (id, name, guests, date, time, table_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const insert = db.prepare('INSERT INTO bookings (id, name, guests, date, time, table_id, created_at, order_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   const get = db.prepare('SELECT * FROM bookings WHERE id = ?');
+  const insertItem = db.prepare('INSERT INTO booking_order_items (booking_id, menu_id, name, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?)');
+  const getItems = db.prepare('SELECT menu_id, name, unit_price_cents, quantity FROM booking_order_items WHERE booking_id = ? ORDER BY menu_id');
+  function withOrder(booking) {
+    const items = getItems.all(booking.id);
+    return { ...booking, items, order_total: items.reduce((sum, item) => sum + item.unit_price_cents * item.quantity, 0) / 100 };
+  }
+  function prepareOrder(input) {
+    if (input === undefined) return [];
+    if (!Array.isArray(input) || input.length > 50) throw new BookingError('Choose valid menu items.');
+    const dishes = new Map(menu().map(dish => [dish.id, dish]));
+    const seen = new Set();
+    let totalQuantity = 0;
+    return input.map(item => {
+      const dish = dishes.get(item?.menu_id);
+      if (!dish || seen.has(dish.id) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) {
+        throw new BookingError('Choose valid menu items and quantities.');
+      }
+      seen.add(dish.id);
+      totalQuantity += item.quantity;
+      if (totalQuantity > 50) throw new BookingError('Choose up to 50 dishes per reservation.');
+      return { menu_id: dish.id, name: dish.name, unit_price_cents: Math.round(dish.price * 100), quantity: item.quantity };
+    });
+  }
   function freeTable(rows, time, guests) {
     const start = minutes(time);
     return TABLES.find(table => table.capacity >= guests && !rows.some(row => {
@@ -67,12 +98,23 @@ export function createBookingStore(path = ':memory:', clock = () => new Date()) 
     if (!SLOTS.includes(input.time) || isPast(input.date, input.time, now)) throw new BookingError('Choose a future time slot.');
     const table = freeTable(daily.all(input.date), input.time, guests);
     if (!table) throw new BookingError('That time is no longer available. Choose another slot.', 409);
+    const items = prepareOrder(input.items);
+    const notes = typeof input.order_notes === 'string' ? input.order_notes.trim() : '';
+    if (notes.length > 300) throw new BookingError('Keep order notes under 300 characters.');
     const id = randomUUID();
-    insert.run(id, name, guests, input.date, input.time, table.id, now.toISOString());
-    return get.get(id);
+    db.exec('BEGIN');
+    try {
+      insert.run(id, name, guests, input.date, input.time, table.id, now.toISOString(), notes);
+      for (const item of items) insertItem.run(id, item.menu_id, item.name, item.unit_price_cents, item.quantity);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return withOrder(get.get(id));
   }
   function list() {
-    return db.prepare("SELECT * FROM bookings WHERE status = 'confirmed' AND date >= ? ORDER BY date, time, name").all(localDate(clock()));
+    return db.prepare("SELECT * FROM bookings WHERE status = 'confirmed' AND date >= ? ORDER BY date, time, name").all(localDate(clock())).map(withOrder);
   }
   function cancel(id) {
     const row = get.get(id);
